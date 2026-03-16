@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Attendance Converter - MIS Expert</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --bg: #f8fafc;
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+        .card {
+            background: white;
+            padding: 40px;
+            border-radius: 16px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.05);
+            width: 100%;
+            max-width: 400px;
+            text-align: center;
+        }
+        h2 { color: #1e293b; margin-bottom: 20px; }
+        .upload-box {
+            border: 2px dashed #cbd5e1;
+            padding: 25px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            background: #fdfeff;
+        }
+        button {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 14px;
+            border-radius: 8px;
+            width: 100%;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        button:hover { background: #1d4ed8; }
+        .footer {
+            margin-top: 30px;
+            font-size: 13px;
+            color: #64748b;
+            border-top: 1px solid #f1f5f9;
+            padding-top: 20px;
+        }
+        .dev { font-weight: 800; color: #334155; display: block; margin-top: 5px; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h2>Payroll Converter</h2>
+    <div class="upload-box">
+        <input type="file" id="excelFile" accept=".xlsx, .xls" />
+    </div>
+    <button onclick="convert()">Download Clean Log</button>
+
+    <div class="footer">
+        Developed By
+        <span class="dev">Mahamudul Hasan (MIS)</span>
+    </div>
+</div>
+
+<script>
+    function convert() {
+        const fileInput = document.getElementById('excelFile');
+        if (!fileInput.files[0]) { alert("ফাইল সিলেক্ট করুন!"); return; }
+
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            const data = new Uint8Array(e.target.result);
+            const wb = XLSX.read(data, { type: 'array' });
+            const sheet = wb.Sheets[wb.SheetNames[0]];
+            // header: 1 দিলে এটি ইন্ডেক্স অনুযায়ী ডাটা নিবে (0, 1, 2...)
+            const rows = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+
+            let finalOutput = "";
+            
+            // i = 3 দেওয়া হয়েছে কারণ আপনার এক্সেলের ৪ নম্বর রো থেকে আসল ডাটা শুরু (Index 3)
+            // এটি উপরের সব হেডার [Emp ID, Work Date...] এড়িয়ে যাবে
+            for (let i = 3; i < rows.length; i++) {
+                let id = rows[i][0];       // Column A
+                let dateRaw = rows[i][1];  // Column B
+                let inTime = rows[i][2];   // Column C
+                let outTime = rows[i][3];  // Column D
+
+                // শুধু তখনই লাইন যোগ করবে যদি ID এবং Date থাকে এবং সেগুলো হেডার টেক্সট না হয়
+                if (id && dateRaw && id !== "Emp ID") {
+                    let formattedDate = formatDate(dateRaw);
+                    
+                    if (inTime && !isNaN(inTime)) {
+                        finalOutput += `[${formattedDate}-${formatTime(inTime)}]${id}\n`;
+                    }
+                    if (outTime && !isNaN(outTime)) {
+                        finalOutput += `[${formattedDate}-${formatTime(outTime)}]${id}\n`;
+                    }
+                }
+            }
+
+            if (finalOutput) {
+                const blob = new Blob([finalOutput.trim()], { type: 'text/plain' });
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = "Attendance_Log.txt";
+                a.click();
+            } else {
+                alert("সঠিক ডাটা পাওয়া যায়নি! দয়া করে এক্সেল ফরম্যাট চেক করুন।");
+            }
+        };
+        reader.readAsArrayBuffer(fileInput.files[0]);
+    }
+
+    function formatDate(val) {
+        if (typeof val === 'number') {
+            let d = XLSX.SSF.parse_date_code(val);
+            return `${d.y}/${String(d.m).padStart(2, '0')}/${String(d.d).padStart(2, '0')}`;
+        }
+        return val;
+    }
+
+    function formatTime(val) {
+        if (typeof val === 'number') {
+            let timeStr = val.toFixed(2).toString();
+            let p = timeStr.split('.');
+            let hh = p[0].padStart(2, '0');
+            let mm = (p[1] || '00').padEnd(2, '0');
+            return `${hh}:${mm}:00`;
+        }
+        return val;
+    }
+</script>
+
+</body>
+</html>
